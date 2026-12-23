@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriTrial MVP</title>
+  <style>
+    body {
+      margin: 0;
+      background-color: #ffffff;
+      font-family: Arial, sans-serif;
+    }
+
+    .login-box {width: 300px;
+      margin: 80px auto;
+      border: 2px solid #2e5e3a;
+      border-radius: 3px;
+      padding: 30px;
+      text-align: center;}
+
+    h1 {
+      margin: 0;
+      color: #2e5e3a;
+      font-size: 22px;
+    }
+
+    .version {
+      margin: 5px 0 25px 0;
+      color: #555555;
+      font-size: 14px;
+    }
+
+    .fieldLabel {
+      display: block;
+      text-align: left;
+      margin-bottom: 5px;
+      color: #333333;
+      font-size: 14px;
+    }
+
+    .box {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 20px;
+      border: 2px solid #2e5e3a;
+      border-radius: 3px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    .toggleRow {
+      text-align: left;
+      margin-bottom: 25px;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 3px;
+      background-color: #2e5e3a;
+      color: #ffffff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #20472a;
+    }
+    .switchLink {
+      margin: 20px 0 0 0;
+      font-size: 14px;
+      color: #2e5e3a
+    }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <h1>AgriTrial MVP</h1>
+
+<!-- The Google Translate dropdown widget -->
+<label for="google_translate_element">Select Language:</label>
+<div id="google_translate_element"></div>
+
+    <p class="version">Vers.1</p>
+    <label class="fieldLabel" for="username">Username</label>
+    <input class="box" type="text" id="username">
+    <label class="fieldLabel" for="password">Password</label>
+    <input class="box" type="password" id="password">
+
+    <div class="toggleRow">
+      <input type="checkbox" id="togglePassword" onchange="toggleShowPassword()">
+      <label for="togglePassword">Show Password</label>
+    </div>
+
+    <button id="signupBtn">Sign up</button>
+    <p class ="switchLink">Already have an account? <a href="login.html">Log in</a></p>
+  </div>
+
+<!-- The scripts configure and run Google Translate -->
+<script type="text/javascript">
+  function googleTranslateElementInit() {
+    try {
+        if (typeof google !== 'undefined' && google.translate) {
+            new google.translate.TranslateElement({
+                pageLanguage: 'en',
+                includedLanguages: 'en,af,xh,zu,nso,ss,ve,ts'
+            }, 'google_translate_element');
+        }
+    } catch (e) {
+        console.log('Google Translate is unavailable,reason:offline');
+    }
+  }
+  // only attemp to load the translate script if online to prevent lag
+  if (navigator.onLine) {
+    var translateScript = document.createElement('script');
+    translateScript.type = 'text/javascript';
+    translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    document.head.appendChild(translateScript);
+  }
+</script>
+
+
+  <script>
+    function toggleShowPassword() {
+      var passwordInput = document.getElementById("password");
+      var checkbox = document.getElementById("togglePassword");
+      if (checkbox.checked) {
+        passwordInput.type = "text";
+      } else {
+        passwordInput.type = "password";
+      }
+    }
+    document.getElementById("signupBtn").addEventListener("click", async (e) => {
+        e.preventDefault();
+
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+
+        try {
+            const response = await fetch("http://localhost:5000/signup",{
+                method: "POST",
+                headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({username, password})
+            });
+
+        const result = await response.json();
+
+        if (response.ok){
+            window.location.href = "data_capture.html";
+        } else {
+            alert(result.error  || "Signup failed" );
+        }
+      } catch (error) {
+        console.error("Error during signup:", error);
+        alert("An error occurred during signup. Please try again.");
+      }
+    });
+  </script>
+</body>
+</html>

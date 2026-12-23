@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriTrial MVP</title>
+  <style>
+    body {
+      margin: 0;
+      background-color: #ffffff;
+      font-family: Arial, sans-serif;
+    }
+
+    .login-box {width: 300px;
+      margin: 80px auto;
+      border: 2px solid #2e5e3a;
+      border-radius: 3px;
+      padding: 30px;
+      text-align: center;}
+
+    h1 {
+      margin: 0;
+      color: #2e5e3a;
+      font-size: 22px;
+    }
+
+    .version {
+      margin: 5px 0 25px 0;
+      color: #555555;
+      font-size: 14px;
+    }
+
+    .fieldLabel {
+      display: block;
+      text-align: left;
+      margin-bottom: 5px;
+      color: #333333;
+      font-size: 14px;
+    }
+
+    .box {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 20px;
+      border: 2px solid #2e5e3a;
+      border-radius: 3px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    .toggleRow {
+      text-align: left;
+      margin-bottom: 25px;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 3px;
+      background-color: #2e5e3a;
+      color: #ffffff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #20472a;
+    }
+        button:disabled,
+    button:disabled:hover {
+      background-color: #8a9a8f;
+      cursor: not-allowed;
+    }
+    
+    #loginMessage {
+      min-height: 18px;
+      margin: 15px 0 0 0;
+      color: #b3261e;
+      font-size: 14px;
+    }
+
+    .switchLink {
+      margin: 20px 0 0 0;
+      font-size: 14px;
+      color: #333333;
+    }
+
+    .switchLink a {
+      color: #2e5e3a;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <h1>AgriTrial MVP</h1>
+    <p class="version">Vers.1</p>
+    <label class="fieldLabel" for="username">Username</label>
+    <input class="box" type="text" id="username">
+    <label class="fieldLabel" for="password">Password</label>
+    <input class="box" type="password" id="password">
+
+<!-- The Google Translate dropdown widget -->
+<label for="google_translate_element">Select Language:</label>
+<div id="google_translate_element"></div>
+
+    <div class="toggleRow">
+      <input type="checkbox" id="togglePassword" onchange="toggleShowPassword()">
+      <label for="togglePassword">Show Password</label>
+    </div>
+
+    <button id="loginBtn">Log in</button>
+    <p id="loginMessage" aria-live ="polite"></p>
+    <p class="switchLink">New user? <a href="signup.html">Sign up</a></p>
+  </div>
+
+<!-- The scripts configure and run Google Translate -->
+<script type="text/javascript">
+  function googleTranslateElementInit() {
+    try {
+        if (typeof google !== 'undefined' && google.translate) {
+            new google.translate.TranslateElement({
+                pageLanguage: 'en',
+                includedLanguages: 'en,af,xh,zu,nso,ss,ve,ts'
+            }, 'google_translate_element');
+        }
+    } catch (e) {
+        console.log('Google Translate is unavailable,reason:offline');
+    }
+  }
+  // only attemp to load the translate script if online to prevent lag
+  if (navigator.onLine) {
+    var translateScript = document.createElement('script');
+    translateScript.type = 'text/javascript';
+    translateScript.async = true;
+    translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    document.head.appendChild(translateScript);
+  }
+</script>
+
+
+  <script>
+    function toggleShowPassword() {
+      var passwordInput = document.getElementById("password");
+      var checkbox = document.getElementById("togglePassword");
+      if (checkbox.checked) {
+        passwordInput.type = "text";
+      } else {
+        passwordInput.type = "password";
+      }
+    }
+      var loginButton = document.getElementById("loginBtn");
+    var loginMessage = document.getElementById("loginMessage");
+    var countdownTimer = null;
+  //this locks the login button and starts the countdown.the flask server has the 30 second timer.(works in a way where refreshing thw page doesnt help)
+    function startCooldown(seconds) {
+      clearInterval(countdownTimer);
+      loginButton.disabled = true;
+      var left = seconds;
+      function tick() {
+        if (left <= 0) {
+          clearInterval(countdownTimer);
+          loginButton.disabled = false;
+          loginButton.textContent = "Log in";
+          loginMessage.textContent = "You can try again now.";
+          return;
+        }
+        loginButton.textContent = "Try again in " + left + "s";
+        loginMessage.textContent = "Too many failed attempts. Please wait " + left + " seconds.";
+        left = left - 1;
+      }
+      tick();
+      countdownTimer = setInterval(tick, 1000);
+    }
+      
+    loginButton.addEventListener("click", async (e) => {
+      e.preventDefault();
+      loginMessage.textContent = "";
+
+      try {
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+
+        const response = await fetch("http://localhost:5000/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          window.location.href = "data_capture.html";
+        } else if (response.status === 429) {
+          startCooldown(result.locked_seconds || 30);
+        } else {
+          var text = result.error || "Login failed";
+          if (result.attempts_left !== undefined) {
+            text = text + ". " + result.attempts_left + (result.attempts_left == 1 ? " attempt" : " attempts") + " left.";
+          }
+          loginMessage.textContent = text;
+        }
+      } catch (error) {
+        console.error("Error during login:", error);
+        loginMessage.textContent = "An error occurred during login. Make sure the Flask server is running, then try again.";
+      }
+    });
+    
+  </script>
+  
+  </body>
+</html>

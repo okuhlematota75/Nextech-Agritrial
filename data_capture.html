@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgriTrial Data Capture</title>
+  <style>
+    #page {
+      max-width: 900px;
+      margin: 20px auto 40px auto;
+      text-align: center;
+    }
+    h1, h2, h3 {
+      color: #4f9d69;
+    }
+    a {
+      color: #2e5e3a;
+    }
+    .section {
+      border: 1px solid #4f9d69;
+      border-radius: 3px;
+      padding: 10px 20px 20px 20px;
+      margin-top: 20px;
+    }
+    table {
+      margin: auto;
+      border-collapse: collapse;
+    }
+    .form td {
+      padding: 5px 8px;
+      text-align: left;
+    }
+    .form td.label {
+      text-align: right;
+    }
+    .form input, .form select {
+      width: 160px;
+      box-sizing: border-box;
+    }
+    .grid th, .grid td {
+      border: 1px solid #4f9d69;
+      padding: 4px 6px;
+    }
+    .grid th {
+      width: 100px;
+      background-color: #eaf4ee;
+    }
+    .grid td {
+      white-space: nowrap;
+    }
+    .grid input {
+      width: 100%;
+      box-sizing: border-box;
+      border: none;
+      text-align: center;
+    }
+    .scroll {
+      overflow-x: auto;
+    }
+    textarea {
+      width: 100%;
+      max-width: 400px;
+      box-sizing: border-box;
+    }
+    input, select, textarea {
+      border: 1px solid #4f9d69;
+    }
+  </style>
+</head>
+<body onload="startPage()">
+  <div id="page">
+    <h1>AgriTrial Version 1</h1>
+
+    <!-- The Google Translate dropdown widget -->
+<label for="google_translate_element">Select Language:</label>
+<div id="google_translate_element"></div>
+
+    <p>
+      <a href="plant_dashboard.html">Plant Dashboard</a> |
+      <a href="data_capture.html">Data Capture</a> |
+      <a href="environmental_dashboard.html">Environmental Dashboard</a> |
+      <a href="login.html">Log out</a>
+    </p>
+
+    <h2>Data Capture</h2>
+    <p>Farmers only. Fill in the sections below and submit, or skip to go straight to the dashboard. Fields marked * are required.</p>
+
+    <div class="section">
+      <h3>Trial details</h3>
+      <table class="form">
+        <tr>
+          <td class="label"><label for="site">Site *</label></td>
+          <td>
+            <input type="text" id="site" class="required"oninput="checkFields()">
+          </td>
+        </tr>
+        <tr>
+          <td class="label"><label for="date">Date *</label></td>
+          <td><input type="date" id="date" class="required"oninput="checkFields()"></td>
+        </tr>
+        <tr>
+          <td class = "label"><label for = "variety">Variety *</label></td>
+          <td ><input type = "text" id = "variety" class = "required" oninput ="checkFields()"></td>
+        </tr>
+        <tr>
+          <td class="label"><label for="crop">Crop *</label></td>
+          <td>
+            <input type="text" id="crop" class="required"oninput="checkFields()">
+          </td>
+        </tr>
+        <tr>
+          <td class="label"><label for="location">Location (town or area)*</label></td>
+          <td><input type="text" id="location" class="required" oninput="checkFields()"></td>
+        </tr>
+        <tr>
+          <td class="label"><label for="treatment">Treatment *</label></td>
+          <td><input type="text" id="treatment" class="required" oninput="checkFields()"></td>
+        </tr>
+        <tr>
+          <td class="label"><label for="observer">Observer *</label></td>
+          <td><input type="text" id="observer" class="required" oninput="checkFields()"></td>
+        </tr>
+        <tr>
+          <td class="label"><label for="week">Trial week *</label></td>
+          <td><input type="number" id="week" class="required" min="1" oninput="checkFields()"></td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="section">
+      <h3>Plant metrics</h3>
+      <p>One row per plot. Plot 1 is required, add more plots if you have them.</p>
+      <div class="scroll">
+        <table id="grid" class="grid"></table>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Environmental readings</h3>
+      <table class="form">
+        <tr>
+          <td class="label"><label for="ph">pH *</label></td>
+          <td><input type="number" id="ph" class="required" min="0" max="14" step="any" oninput="checkFields()"></td>
+        </tr>
+        <tr>
+          <td class="label"><label for="temperature">Temperature (°C) *</label></td>
+          <td><input type="number" id="temperature" class="required" step="any" oninput="checkFields()"></td>
+        </tr>
+        <tr>
+          <td class="label"><label for="humidity">Humidity (%) *</label></td>
+          <td><input type="number" id="humidity" class="required" min="0" max="100" step="any" oninput="checkFields()"></td>
+        </tr>
+        <tr>
+          <td class="label"><label for ="soil_type">Soil type *</label></td>
+          <td><select id="soil_type" class="required" onchange="checkFields()"><option value="">Choose soil type</option><option>Sandy</option><option>Loam</option><option>Clay</option></select></td>
+          </tr>
+        <tr>
+          <td class="label"><label for="nitrate">Nitrate (mg/kg)</label></td>
+          <td><input type="number" id="nitrate" min="0" step="any"></td>
+        </tr>
+      </table>
+    </div>
+    
+
+    <div class="section">
+      <h3>Notes</h3>
+      <p>Optional. Mention anything unusual, such as heavy rain, that may have affected the results.</p>
+      <textarea id="notes" rows="3"></textarea>
+    </div>
+
+    <p>
+      <input type="checkbox" id="skipToggle" onchange="checkFields()">
+      <label for="skipToggle">Skip data entry and go straight to the dashboard</label>
+    </p>
+    <button id="submitButton" onclick="submitForm()" disabled>Save and submit</button>
+  </div>
+
+<!-- The scripts configure and run Google Translate -->
+<script type="text/javascript">
+  function googleTranslateElementInit() {
+    try {
+        if (typeof google !== 'undefined' && google.translate) {
+            new google.translate.TranslateElement({
+                pageLanguage: 'en',
+                includedLanguages: 'en,af,xh,zu,nso,ss,ve,ts'
+            }, 'google_translate_element');
+        }
+    } catch (e) {
+        console.log('Google Translate is unavailable,reason:offline');
+    }
+  }
+  // only attemp to load the translate script if online to prevent lag
+  if (navigator.onLine) {
+    var translateScript = document.createElement('script');
+    translateScript.type = 'text/javascript';
+    translateScript.async = true;
+    translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    document.head.appendChild(translateScript);
+  }
+</script>
+  <script>
+    var columns = ["Height (cm)", "Leaf count", "Fresh weight (g)", "Dry weight (g)", "Root length (cm)", "Yield (kg/plot)", "Disease(%)"];
+    var plotCount = 10;
+
+    function startPage() {
+      buildGrid();
+      checkFields();
+    }
+    //the table that has the plot , plant height and other qauntitative values we calculate
+    function buildGrid() {
+      var html = "<tr><th>Plot</th>";
+      for (var i = 0; i < columns.length; i++) {
+        html = html + "<th>" + columns[i] + "</th>";
+      }
+      html = html + "</tr>";
+      for (var row = 1; row <= plotCount; row++) {
+        var label = "Plot " + row;
+        var cellClass = "";
+        if (row == 1) {
+          label = "Plot 1 *";
+          cellClass = "required";
+        }
+        html = html + "<tr><td>" + label + "</td>";
+        for (var j = 0; j < columns.length; j++) {
+          html = html + '<td><input type="number" min="0" step="any" class="' + cellClass + '" aria-label="Plot ' + row + " " + columns[j] + '" oninput="checkFields()"></td>';
+        }
+        html = html + "</tr>";
+      }
+      document.getElementById("grid").innerHTML = html;
+    }
+
+    function checkFields() {
+      var required = document.getElementsByClassName("required");
+      var allFilled = true;
+      for (var i = 0; i < required.length; i++) {
+        if (required[i].value.trim() == "") {
+          allFilled = false;
+        }
+      }
+      var skip = document.getElementById("skipToggle").checked;
+      var button = document.getElementById("submitButton");
+
+      var sections = document.getElementsByClassName("section");
+      for (var s = 0; s < sections.length; s++) {
+        sections[s].style.opacity = skip ? "0.4" : "1";
+      }
+      if (skip) {
+        button.disabled = false;
+        button.innerHTML = "Go to dashboard";
+      } else {
+        button.innerHTML = "Save and submit";
+        if (allFilled) {
+          button.disabled = false;
+        } else {
+          button.disabled = true;
+        }
+      }
+    }
+
+    function setCrop() {
+      var site = document.getElementById("site").value;
+      document.getElementById("crop").value = siteCrops[site] || "";
+      checkFields();
+    }
+    //getting the values from the grid to  be moved to the database
+    async function submitForm() {
+      var skip = document.getElementById("skipToggle").checked;
+      
+      if (skip ) {
+        window.location = "plant_dashboard.html";
+        return;
+      }
+      
+      var site = document.getElementById("site").value.trim();
+      var crop = document.getElementById("crop").value.trim();
+      var date = document.getElementById("date").value;
+      var variety = document.getElementById("variety").value.trim();
+      var treatment = document.getElementById("treatment").value.trim();
+      var observer = document.getElementById("observer").value.trim();
+      var week = document.getElementById("week").value;
+      var ph = document.getElementById("ph").value;
+      var temperature = document.getElementById("temperature").value;
+      var humidity = document.getElementById("humidity").value;
+      var soil_type = document.getElementById("soil_type").value;
+      var nitrate = document.getElementById("nitrate").value|| null;
+      var notes = document.getElementById("notes").value;
+      var place = document.getElementById("location").value.trim();
+      var problem = "";
+      //-----Failsafes for different variables-----
+      if (week <1) {problem = "Trial week must be 1 or more";}
+      if (ph <0 || ph > 14) {problem = "pH must be between 0 and 14";}
+      if (humidity <0 || humidity > 100){ problem="Humidity must be between 0 and 100"}
+      if (temperature < -10 || temperature > 60) {problem = "Temperature must be between -10 and 60 degrees celsius";}
+      if (nitrate < 0){problem = "Nitrate can't be negative";}
+          
+      var plots = [];
+      var gridRows = document.getElementById("grid").rows;
+      for (var r = 1; r < gridRows.length; r++) {
+        var inputs = gridRows[r].getElementsByTagName("input");
+        var hasValue = false;
+      
+        for (var c = 0; c < inputs.length; c++) {
+          if (inputs[c].value != "") {hasValue = true;
+          if (inputs[c].value <0) {problem = "Plot " + r +":values cannot be negative.";}
+          if (c== 6 && inputs[c].value> 100) {problem = "Plot" + r + ":disease % can't be above 100."}
+          }
+        }
+        if (!hasValue) {continue;}
+        plots.push({
+          plot: r,
+          height: inputs[0].value || null,
+          leaf_count: inputs[1].value || null,
+          fresh_weight: inputs[2].value || null,
+          dry_weight: inputs[3].value || null,
+          root_length: inputs[4].value || null,
+          yield_kg: inputs[5].value || null,
+          disease_pct: inputs[6].value || null});
+      } 
+      if (problem){alert(problem); return;}
+      var payload = {
+        site,crop,date,variety,treatment,observer,week,ph,temperature,humidity,soil_type,nitrate,location:place,notes,plots
+      };
+      try {
+        const response = await fetch("http://localhost:5000/add_plant_data", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        
+        if (response.ok){
+          alert("Data submitted successfully!");
+          window.location.href = "plant_dashboard.html";
+        } else {
+          alert(result.error || "Data submission failed");
+        }
+      } catch (error) {
+        console.error("Error during data submission:", error);
+        alert("An error occurred while submitting the data.");
+      }
+    }
+  </script>
+</body>
+</html>

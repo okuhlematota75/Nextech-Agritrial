@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Agritrial Environmental Dashboard</title>
+    <style>
+        #page{
+            max-width:900px;
+            margin: 20px auto 40px;
+            text-align: center;
+        }
+        h1, h2, h3{
+            color: #4f9d69;
+        }
+        a{
+            color: #2e5e3a;
+        }
+        .section{
+            border: 1px solid #4f9d69;
+            border-radius: 3px;
+            padding: 10px 20px 20px 20px;
+            margin-top:20px;
+        }
+        table{
+            margin:auto;
+            border-collapse:collapse;
+        }
+        th, td{
+            border: 1px solid #4f9d69;
+            padding: 6px 14px;
+        }
+        th{
+            background-color:#eaf4ee;
+        }
+        select{
+            border: 1px solid #4f9d69
+        }
+        canvas{
+            max-width:100%;
+        }
+        
+        iframe{
+            width:100%;
+            max-width:600px;
+            height:260px;
+            border:1px solid #4f9d69;
+        }
+        .scroll{
+            overflow-x:auto;
+        }
+        .message{
+            max-width:600px;
+            margin: 10px auto;
+            padding: 8px 12px;
+            border: 1px solid #e6c866;
+            border-radius: 3px;
+            background-color: #fff8e1;
+            color:#5c4500;
+        }
+        .message:empty{
+            display:none;
+        }
+        #dataStatus, #weatherStatus{
+            color:#555555
+        }
+        #notes p{
+            margin:6px 0;
+        }
+        
+    </style>
+</head>
+<body onload = "startPage()">
+    <div id="page">
+        <h1>Agritrial Version1.0</h1>
+
+<!-- The Google Translate dropdown widget -->
+<label for="google_translate_element">Select Language:</label>
+<div id="google_translate_element"></div>
+        
+        <p>
+            <a href="data_capture.html">Back to Data Capture</a> 
+            <a href="plant_dashboard.html">Plant Dashboard</a> 
+            <a href="login.html">Log Out</a> 
+            
+        </p>
+        <h2>Environmental Dashboard</h2>
+        <p>Viewing as: Farmer. Soil, weather and location for each site, from the readings captured</p>
+        <p id="dataStatus">Loading Data...</p>
+        <p><button onclick="loadData()">Refresh Data</button></p>
+
+        <div id="problem" class="message"></div>
+        
+        <div class="section">
+            <h3>Site and Crop Overview</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Site</th>
+                        <th>Crop</th>
+                        <th>Soil type</th>
+                        <th>Treatment groups</th>
+                        <th>Latest trial week</th>
+                        <th>Readings captured</th>
+                    </tr>
+                </thead>
+                <tbody id="overviewRows"></tbody>
+            </table>
+            <p>
+                <label for="siteChoice">Show details below for:</label>
+                <select id="siteChoice" onchange="onSiteChange()"></select>
+            </p>
+        </div>
+
+        <div class="section">
+            <h3>Soil and Weather Readings</h3>
+            <p>
+                <label for="metricChoice">Metric:</label>
+                <select id="metricChoice" onchange="drawMainChart()"></select>
+            </p>
+            <p>
+                <label for="chartChoice">Chart Type:</label>
+                <select id="chartChoice" onchange="drawMainChart()">
+                <option>Line</option>
+                <option>Bar</option>
+                </select>
+            </p>
+            <canvas id="mainChart" width="600" height="320"></canvas>
+            <div id="chartMessage" class="message"></div>
+        </div>
+        
+        <div class="section">
+            <h3>Field Notes</h3>
+            <div id="notes"></div>
+        </div>
+        
+        <div class="section">
+            <h3>Location and live weather</h3>
+            <p id="locationText"></p>
+            <p><a id="mapLink" href="#" target="_blank" rel="noopener">Open in OpenStreetMap</a></p>
+            <iframe id="mapFrame" title="Map of the site" loading="lazy"></iframe>
+            <p id="weatherStatus"></p>
+            <p id="weatherNow"></p>
+            <table id="weatherTable">
+                <thead>
+                    <tr>
+                        <th>Day</th>
+                        <th>Conditions</th>
+                        <th>Min (&deg;C)</th>
+                        <th>Max (&deg;C)</th>
+                        <th>Rain (mm)</th>
+                    </tr>
+                </thead>
+                <tbody id="weatherRows"></tbody>
+            </table>
+        </div>
+         
+        <div class="section">
+            <h3>Recent Readings (including what the farmer recorded)</h3>
+            <div class="scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Week</th>
+                            <th>Treatment</th>
+                            <th>Soil Type</th>
+                            <th>pH</th>
+                            <th>Temperature</th>
+                            <th>Humidity</th>
+                            <th>Nitrate(mg/kg)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="readingRows"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<!-- The scripts configure and run Google Translate -->
+<script type="text/javascript">
+  function googleTranslateElementInit() {
+    try {
+        if (typeof google !== 'undefined' && google.translate) {
+            new google.translate.TranslateElement({
+                pageLanguage: 'en',
+                includedLanguages: 'en,af,xh,zu,nso,ss,ve,ts'
+            }, 'google_translate_element');
+        }
+    } catch (e) {
+        console.log('Google Translate is unavailable,reason:offline');
+    }
+  }
+
+  // only attemp to load the translate script if online to prevent lag
+  if (navigator.onLine) {
+    var translateScript = document.createElement('script');
+    translateScript.type = 'text/javascript';
+    translateScript.async = true;
+    translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    document.head.appendChild(translateScript);
+  }
+</script>
+
+    <script>
+        //link to app.py
+        var API_URL = "http://localhost:5000/get_soil_data";
+
+        var Metrics = [
+            {column:"ph", label:"Soil pH"},
+            {column:"temperature", label:"Temperature (*C)"},
+            {column:"humidity", label:"Humidity (%)"},
+            {column:"nitrate", label:"Nitrate (mg/kg)"},
+            {column:"rainfall_mm", label:"Rainfall (mm)"}
+        ];
+        var COLORS = ["#9e9e9e","#4f9d69","#2e5e3a","#d9a441", "#4a7fb5", "#a05a9e", "#c8553d", "#6b8e23"];
+        var MANTISSAS = [1, 2, 2.5, 3, 4, 5, 6, 8, 10];
+        var rows = [];
+        var chartLeft = 60, chartRight = 570, chartTop = 75, chartBottom = 270;
+        var yMin = 0, yMax = 0;
+        var weatherRequest = 0;
+        var chosenPlace = null;
+        var placeRequest = 0;
+
+        var $ = function (id){return document.getElementById(id);};
+        var weekOf = function (r){return r.treatment}
+        var num = function (v) {return (v == null || v === "" || !isFinite(Number(v))) ? null : Number(v);};
+        var groupOf = function (r) {return r.treatment || "No Group";};
+        var weekOf = function (r) {var w = num(r.week); return w === null ? "none" : w;};
+        var periodLabel = function (p) {return p === "none" ? "No week" : "Week " + p;};
+        var comparePeriods = function (a, b) {return a === "none" ? (b === "none" ? 0 : 1) : b === "none" ? -1 : a - b;};
+        var keyOf = function (r) {return r.site + "|" + r.crop;};
+        var unique = function (list, f) {return Array.from(new Set(list.map(f)));};
+        var mean = function (v) {return v.length ? v.reduce(function (a, b) {return a + b;}, 0) / v.length : null;};
+        var fmt = function (v) {return String(parseFloat(Number(v).toPrecision(6)));};
+        var show = function (v) {return v === null || v === undefined || v === "" ? "-" : v;};
+        var newestFirst = function (a, b) {return String(b.date).localeCompare(String(a.date)) || b.id - a.id;};
+
+        // the smallest "round" number (1, 2, 2.5, 3, 4, 5, 6, 8 times a power of ten) that is at least raw
+        function nice(raw, mantissas) {
+            var base = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+            for (var m of mantissas) {
+                if (m * base >= raw * 0.999999) return m * base;
+            }
+            return raw;
+        }
+
+        // y axis: four equal steps that always include zero and every value, so below-zero temperatures fit too
+        function setRange(values) {
+            var lo = Math.min.apply(null, [0].concat(values)), hi = Math.max.apply(null, [0].concat(values));
+            if (hi === lo) hi = lo + 4;
+            var step = nice((hi - lo) / 4, MANTISSAS), bottom = Math.floor(lo / step) * step;
+            while (bottom + 4 * step < hi - Math.abs(hi) * 0.000001) {
+                step = nice(step * 1.01, MANTISSAS);
+                bottom = Math.floor(lo / step) * step;
+            }
+            yMin = parseFloat(bottom.toPrecision(12));
+            yMax = parseFloat((bottom + 4 * step).toPrecision(12));
+        }
+        var yOf = function (value) {return chartBottom - (value - yMin) / (yMax - yMin) * (chartBottom - chartTop);};
+
+        function fitText(ctx, text, maxWidth) {
+            if (ctx.measureText(text).width <= maxWidth) return text;
+            while (text.length > 1 && ctx.measureText(text + "...").width > maxWidth) text = text.slice(0, -1);
+            return text + "...";
+        }
+
+        function fillSelect(id, options) {
+            var select = $(id), wanted = select.value;
+            select.innerHTML = "";
+            options.forEach(function (o) {select.add(new Option(o[1], o[0]));});
+            if (options.some(function (o) {return o[0] === wanted;})) select.value = wanted;
+        }
+
+        function addRow(body, cells) {
+            var tr = body.appendChild(document.createElement("tr"));
+            cells.forEach(function (text) {tr.appendChild(document.createElement("td")).textContent = text;});
+        }
+
+        // ---------- Groups, weeks and averages ----------
+        var rowsOf = function (key) {return rows.filter(function (r) {return keyOf(r) === key;});};
+        var metricOf = function (column) {return Metrics.find(function (m) {return m.column === column;});};
+        var metricOptions = function (list) {
+            return Metrics.filter(function (m) {return list.some(function (r) {return num(r[m.column]) !== null;});})
+                          .map(function (m) {return [m.column, m.label];});
+        };
+        var periodsIn = function (list) {return unique(list, weekOf).sort(comparePeriods);};
+
+        function groupsIn(list) {   // "Control" first, the rest alphabetical
+            return unique(list, groupOf).sort(function (a, b) {
+                var ac = a.toLowerCase() === "control", bc = b.toLowerCase() === "control";
+                return ac !== bc ? (ac ? -1 : 1) : a.localeCompare(b);
+            });
+        }
+
+        function valuesAt(list, group, period, column) {
+            return list.filter(function (r) {return groupOf(r) === group && weekOf(r) === period;})
+                       .map(function (r) {return num(r[column]);})
+                       .filter(function (v) {return v !== null;});
+        }
+
+        // ---------- Loading and refreshing ----------
+        function startPage() {loadData();}
+
+        // shows a message and hides the sections
+        function showProblem(text) {
+            $("problem").textContent = text;
+            document.querySelectorAll("#page > .section").forEach(function (s) {s.style.display = text ? "none" : "";});
+        }
+
+        async function loadData() {
+            $("dataStatus").textContent = "Loading data...";
+            try {
+                var response = await fetch(API_URL);
+                if (!response.ok) throw new Error("The server answered with status " + response.status);
+                rows = (await response.json()).soil_data || [];
+            } catch (error) {
+                console.error("Could not load the soil data:", error);
+                rows = [];
+                $("dataStatus").textContent = "";
+                showProblem("Could not load the data. Make sure the Flask server is running (python app.py), then press Refresh Data.");
+                return;
+            }
+            refreshView();
+        }
+
+        function refreshView() {
+            var sites = unique(rows, function (r) {return r.site;}).length;
+            $("dataStatus").textContent = "In the database: " + rows.length + " readings from " + sites + (sites == 1 ? " site." : " sites.");
+            if (rows.length == 0) {
+                showProblem("The database has no environmental readings yet. Capture some on the Data Capture page.");
+                return;
+            }
+            showProblem("");
+
+            var entries = unique(rows, keyOf).map(function (key) {
+                var r = rows.find(function (x) {return keyOf(x) === key;});
+                return {key: key, site: r.site, crop: r.crop, label: r.site + ", " + r.crop};
+            }).sort(function (a, b) {return a.label.localeCompare(b.label);});
+
+            // section 1: overview table
+            $("overviewRows").innerHTML = "";
+            entries.forEach(function (e) {
+                var list = rowsOf(e.key);
+                var weeks = list.map(function (r) {return num(r.week);}).filter(function (w) {return w !== null;});
+                addRow($("overviewRows"), [e.site, e.crop, unique(list, function (r) {return r.soil_type;}).join(", "), groupsIn(list).length,
+                    weeks.length ? "Week " + Math.max.apply(null, weeks) : "-", list.length]);
+            });
+
+            fillSelect("siteChoice", entries.map(function (e) {return [e.key, e.label];}));
+            onSiteChange();
+        }
+        function onSiteChange() {
+            var list = rowsOf($("siteChoice").value);
+            fillSelect("metricChoice", metricOptions(list));
+            drawMainChart();
+            showNotes(list);
+            showReadings(list);
+            findPlace(list);
+        }
+
+        // ---------- Field notes and recent readings ----------
+        function showNotes(list) {
+            var box = $("notes"), seen = new Set();
+            box.innerHTML = "";
+            var notes = list.filter(function (r) {
+                var text = String(r.notes || "").trim(), id = r.date + "|" + groupOf(r) + "|" + text;
+                if (!text || seen.has(id)) return false;
+                seen.add(id);
+                return true;
+            }).sort(newestFirst).slice(0, 10);
+            if (!notes.length) {box.textContent = "No field notes recorded for this site yet."; return;}
+            notes.forEach(function (r) {
+                box.appendChild(document.createElement("p")).textContent =
+                    "Field note (" + periodLabel(weekOf(r)) + ", " + r.date + ", " + groupOf(r) + "): " + String(r.notes).trim();
+            });
+        }
+
+        function showReadings(list) {
+            $("readingRows").innerHTML = "";
+            list.slice().sort(newestFirst).slice(0, 10).forEach(function (r) {
+                addRow($("readingRows"), [r.date, show(r.week), groupOf(r), r.soil_type, show(r.ph), show(r.temperature), show(r.humidity),
+                    show(r.nitrate)]);
+            });
+        }
+
+        // ---------- Location and live weather ----------
+        function weatherText(code) {
+            if (code === 0) return "Clear sky";
+            if (code <= 3) return ["Mainly clear", "Partly cloudy", "Overcast"][code - 1];
+            if (code <= 48) return "Fog";
+            if (code <= 57) return "Drizzle";
+            if (code <= 67) return "Rain";
+            if (code <= 77) return "Snow";
+            if (code <= 82) return "Rain showers";
+            if (code <= 86) return "Snow showers";
+            return code >= 95 ? "Thunderstorm" : "-";
+        }
+
+        function showLocation(list) {
+            var place = chosenPlace;
+            weatherRequest++;                                   // any weather answer still on its way is now out of date
+            $("weatherNow").textContent = $("weatherStatus").textContent = "";
+            $("weatherRows").innerHTML = "";
+            $("weatherTable").style.display = $("mapFrame").style.display = $("mapLink").style.display = place ? "" : "none";
+            if (!place) {
+                $("locationText").textContent = "No location was saved in for this site yrt, please add one on the Data Capture Page.";
+                return;
+            }
+            var lat = Number(place.latitude), lon = Number(place.longitude);
+            $("locationText").textContent = "Location: " + place.name;
+            $("mapLink").href = "https://www.openstreetmap.org/?mlat=" + lat + "&mlon=" + lon + "#map=14/" + lat + "/" + lon;
+            $("mapFrame").src = "https://www.openstreetmap.org/export/embed.html?bbox=" + (lon - 0.02).toFixed(5) + "," + (lat - 0.01).toFixed(5) + "," + (lon + 0.02).toFixed(5) + "," + (lat + 0.01).toFixed(5) +
+                "&layer=mapnik&marker=" + lat + "," + lon;
+            loadWeather(lat, lon);
+        }
+        async function findPlace(list){
+            var latest = list.filter(function (r) {return r.location;}).sort(newestFirst)[0];
+            var name = latest ? latest.location :"";
+            var mine = ++placeRequest;
+            chosenPlace = null;
+            showLocation();
+            if(!name) return;
+
+            if (!navigator.onLine){
+                $("locationText").textContent = "Offline mode: Location lookup.";
+                return;
+            }
+
+            $("locationText").textContent = "Looking up " + name + "...";
+            try {
+                var response = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(name) + "&count=1");
+                var data = await response.json();
+                if (mine != placeRequest) return;
+                if (!data.results || !data.results.length) {$("locationText").textContent = "Could not find a place called " + name + "."; return;}
+                var p = data.results[0];
+                chosenPlace = {latitude: p.latitude, longitude: p.longitude, name: p.name + (p.admin1 ? ", " + p.admin1 : "") + (p.country ? ", " + p.country : "")};
+                showLocation();
+            } catch (error) {
+                console.error("Could not look up the place:", error);
+                $("locationText").textContent = "Offline: Location lookup is currently unavailable.";
+            }
+        }
+
+        async function loadWeather(lat, lon) {
+            // if onffline, skip network request instantly with zero lag
+
+            if (!navigator.onLine) {
+                $("weatherStatus").textContent ="Offline mode: Live weather unavailable";
+                $("weatherNow").textContent = "";
+                $("weatherRows").innerHTML = "";
+                return;
+            }
+            var mine = ++weatherRequest;
+            $("weatherStatus").textContent = "Loading live weather...";
+            var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+                "&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&forecast_days=7&timezone=auto";
+
+                // faster timeot control(makes the system stop checking for internet if it takes longer than 2 seconds)
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 1000);
+
+            try {
+                var response = await fetch(url, { signal: controller.signal});
+                clearTimeout(timeoutId);
+                if (!response.ok) throw new Error("The weather service answered with status " + response.status);
+                var data = await response.json();
+                if (mine !== weatherRequest) return;            // another site was chosen in the meantime
+                var now = data.current, days = data.daily;
+                $("weatherNow").textContent = "Now: " + weatherText(now.weather_code) + ", " + now.temperature_2m + " °C, humidity " +
+                    now.relative_humidity_2m + "%, wind " + now.wind_speed_10m + " km/h, rain " + now.precipitation + " mm.";
+                days.time.forEach(function (day, i) {
+                    var label = new Date(day + "T00:00:00").toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"});
+                    addRow($("weatherRows"), [label, weatherText(days.weather_code[i]), days.temperature_2m_min[i], days.temperature_2m_max[i], days.precipitation_sum[i]]);
+                });
+                $("weatherStatus").textContent = "Live weather from Open-Meteo, for the saved location.";
+            } catch (error) {
+                clearTimeout(timeoutId);
+                if (mine !== weatherRequest) return;
+                console.error("Could not load the weather:", error);
+                $("weatherRows").innerHTML = "";
+                $("weatherNow").textContent = "";
+                $("weatherStatus").textContent = "Offline mode: Live weather unavailable.";
+            }
+        }
+
+        // ---------- Metrics chart ----------
+        function drawMainChart() {
+            var ctx = $("mainChart").getContext("2d"), message = $("chartMessage");
+            var list = rowsOf($("siteChoice").value), column = $("metricChoice").value, metric = metricOf(column);
+            ctx.clearRect(0, 0, 600, 320);
+            message.textContent = "";
+            if (!metric) {message.textContent = "No readings have been recorded for this site yet."; return;}
+
+            var groups = groupsIn(list), periods = periodsIn(list);
+            var colors = groups.map(function (g, i) {return COLORS[i % COLORS.length];});
+            var series = groups.map(function (g) {return periods.map(function (p) {return mean(valuesAt(list, g, p, column));});});
+            var last = periods.length - 1;                       // latest week with any value
+            while (last >= 0 && series.every(function (s) {return s[last] === null;})) last--;
+            if (last < 0) {message.textContent = "No " + metric.label + " values have been recorded for this site yet."; return;}
+
+            setRange(series.flat().filter(function (v) {return v !== null;}));
+            if ($("chartChoice").value == "Bar") {
+                drawTitleAndLegend(ctx, metric.label + " at " + periodLabel(periods[last]), groups, colors);
+                drawBars(ctx, series.map(function (s) {return s[last];}), groups, colors);
+            } else {
+                drawTitleAndLegend(ctx, metric.label + " by trial week", groups, colors);
+                drawLines(ctx, series, periods, colors);
+            }
+        }
+
+        // title and legend; a long legend wraps and pushes chartTop down to make room
+        function drawTitleAndLegend(ctx, title, names, colors) {
+            ctx.fillStyle = "#000000";
+            ctx.font = "16px serif";
+            ctx.textAlign = "center";
+            ctx.fillText(fitText(ctx, title, 580), 300, 22);
+            ctx.font = "13px serif";
+            ctx.textAlign = "left";
+            var widths = names.map(function (n) {return 18 + ctx.measureText(n).width;});
+            var lines = [[]], used = 0;
+            names.forEach(function (n, i) {
+                var line = lines[lines.length - 1], extra = line.length ? 30 : 0;
+                if (line.length && used + extra + widths[i] > 560) {lines.push([i]); used = widths[i];}
+                else {line.push(i); used += extra + widths[i];}
+            });
+            lines.forEach(function (line, row) {
+                var x = 300 - (line.reduce(function (s, i) {return s + widths[i];}, 0) + 30 * (line.length - 1)) / 2, y = 38 + row * 16;
+                line.forEach(function (i) {
+                    ctx.fillStyle = colors[i];
+                    ctx.fillRect(x, y, 12, 12);
+                    ctx.fillStyle = "#000000";
+                    ctx.fillText(names[i], x + 18, y + 11);
+                    x += widths[i] + 30;
+                });
+            });
+            chartTop = Math.max(75, 38 + lines.length * 16 + 21);
+        }
+
+        function drawAxes(ctx) {
+            ctx.font = "12px serif";
+            ctx.textAlign = "right";
+            ctx.lineWidth = 1;
+            for (var i = 0; i <= 4; i++) {
+                var y = chartBottom - i * (chartBottom - chartTop) / 4;
+                ctx.strokeStyle = "#cccccc";
+                ctx.beginPath();
+                ctx.moveTo(chartLeft, y);
+                ctx.lineTo(chartRight, y);
+                ctx.stroke();
+                ctx.fillStyle = "#000000";
+                ctx.fillText(fmt(yMin + (yMax - yMin) * i / 4), chartLeft - 8, y + 4);
+            }
+            if (yMin < 0) {                                      // a darker line where the value is zero
+                ctx.strokeStyle = "#666666";
+                ctx.beginPath();
+                ctx.moveTo(chartLeft, yOf(0));
+                ctx.lineTo(chartRight, yOf(0));
+                ctx.stroke();
+            }
+        }
+
+        function drawBars(ctx, values, names, colors) {
+            drawAxes(ctx);
+            var slot = Math.min(170, (chartRight - chartLeft) / values.length), barWidth = Math.min(90, slot * 0.6);
+            var startX = chartLeft + ((chartRight - chartLeft) - slot * values.length) / 2;
+            ctx.font = "13px serif";
+            ctx.textAlign = "center";
+            values.forEach(function (v, i) {
+                var x = startX + slot * i + (slot - barWidth) / 2, mid = x + barWidth / 2;
+                ctx.fillStyle = "#000000";
+                if (v === null) {
+                    ctx.fillText("no data", mid, chartBottom - 6);
+                } else {
+                    var top = yOf(Math.max(v, 0)), bottom = yOf(Math.min(v, 0));
+                    ctx.fillStyle = colors[i];
+                    ctx.fillRect(x, top, barWidth, bottom - top);
+                    ctx.fillStyle = "#000000";
+                    ctx.fillText(fmt(Math.round(v * 100) / 100), mid, v >= 0 ? top - 6 : bottom + 16);
+                }
+                ctx.fillText(fitText(ctx, names[i], slot - 6), mid, chartBottom + 20);
+            });
+        }
+
+        function drawLines(ctx, series, periods, colors) {
+            drawAxes(ctx);
+            var count = periods.length, gap = count > 1 ? (chartRight - chartLeft - 80) / (count - 1) : 0;
+            var xAt = function (k) {return count > 1 ? chartLeft + 40 + k * gap : (chartLeft + chartRight) / 2;};
+            ctx.font = "13px serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#000000";
+            periods.forEach(function (p, k) {
+                if (k % Math.ceil(count / 10) == 0) ctx.fillText(periodLabel(p), xAt(k), chartBottom + 20);
+            });
+            ctx.lineWidth = 3;
+            series.forEach(function (values, i) {
+                ctx.strokeStyle = ctx.fillStyle = colors[i];
+                ctx.beginPath();
+                var penDown = false;                             // a missing week leaves a gap in the line
+                values.forEach(function (v, k) {
+                    if (v === null) {penDown = false; return;}
+                    if (penDown) ctx.lineTo(xAt(k), yOf(v)); else ctx.moveTo(xAt(k), yOf(v));
+                    penDown = true;
+                });
+                ctx.stroke();
+                values.forEach(function (v, k) {if (v != null) ctx.fillRect(xAt(k)-4, yOf(v)-4, 8, 8);});
+            });
+        }
+    </script>
+</body>
+</html>

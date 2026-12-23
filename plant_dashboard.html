@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html>  
+    <head>
+    <meta charset="utf-8">
+    <meta name = "viewpoint" content="width=device-width, initial-scale=1">
+    <style>
+        #page{
+            max-width:900px;
+            margin: 20px auto 40px;
+            text-align: center;
+        }
+        h1, h2, h3{
+            color: #4f9d69;
+        }
+        a{
+            color: #2e5e3a;
+        }
+        .section{
+            border: 1px solid #4f9d69;
+            border-radius: 3px;
+            padding: 10px 20px 20px 20px;
+            margin-top:20px;
+        }
+        table{
+            margin:auto;
+            border-collapse:collapse;
+        }
+        th, td{
+            border: 1px solid #4f9d69;
+            padding: 6px 14px;
+        }
+        th{
+            background-color: #eaf4ee;
+        }
+        select{
+            border: 1px solid #4f9d69;
+        }
+        canvas{
+            max-width:100%;
+        }
+        .message{
+            max-width:600px;
+            margin: 10px auto;
+            padding: 8px 12px;
+            border: 1px solid #e6c866;
+            border-radius: 3px;
+            background-color: #fff8e1;
+            color:#5c4500;
+        }
+        .message:empty{
+            display:none;
+        }
+        #dataStatus{
+            color: #555555;
+        }
+    </style>
+    </head>
+<body onload="startPage()">
+    <div id="page">
+        <h1>Agritrial Version 1.0</h1>
+
+        <!-- The Google Translate dropdown widget -->
+<label for="google_translate_element">Select Language:</label>
+<div id="google_translate_element"></div>
+
+        <p>
+            <a href="data_capture.html">back to Data Capture</a>|
+            <a href="demo_dashboard.html">View Demo version of Central Dashboard</a>|
+            <a href="environmental_dashboard.html">Environmental Dashboard</a>|
+            <a href="login.html">Log out</a>
+        </p>
+        <h2>Central Dashboard</h2>
+        <p>Viewing as :Farmer.This is the working version,numbers coming from input details</p>
+        <p id="dataStatus">Loading data...</p>
+        <p>
+          <input type="checkbox" id="includeSample" checked onchange="refreshView()">
+          <label for="includeSample">Include Sample data</label>
+          <button onclick="loadData()">Refresh Data</button>
+        </p>
+
+        <div id="problem" class="message"></div>
+        <div class="section">
+            <h3>Site and Crop Overview</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Site</th>
+                        <th>Crop</th>       
+                        <th>Treatment groups</th>
+                        <th>Latest trial week</th>
+                        <th>Records captured</th>
+                    </tr>
+                </thead>
+                <tbody id="overviewRows"></tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Crop and Plant Metrics</h3>
+            <p>
+                <label for="siteChoice">Showing:</label>
+                <select id="siteChoice" onchange="onsiteChange()"></select>
+            </p>
+            <p>
+                <label for="metricChoice">Metric:</label>
+                <select id="metricChoice" onchange="drawMainChart()"></select>
+            </p>
+            <p>
+                <label for="chartChoice">Chart Type:</label>
+                <select id="chartChoice" onchange="drawMainChart()">
+                    <option >Line</option>
+                    <option >Bar</option>
+                    <option >Pie</option>
+                </select>
+            </p>
+            <canvas id="mainChart" width="600" height="320"></canvas>
+            <div id="chartMessage" class="message"></div>
+            <div id="farmerNote"></div>
+
+            <div class="section">
+                <h3>Confidence Interval Comparison</h3>
+                <p>
+                    <label for="ciSiteChoice">Site</label>
+                    <select id="ciSiteChoice" onchange="onCiSiteChange()"></select>
+                </p>
+                <p>
+                    <label for="ciMetricChoice">Metric</label>
+                    <select id="ciMetricChoice" onchange="onCiMetricChange()"></select>
+                </p>
+                <p>
+                    <label for="ciGroupA">Compare</label>
+                    <select id="ciGroupA" onchange="drawCi()"></select>
+                    <label for="ciGroupB">with</label>
+                    <select id="ciGroupB" onchange="drawCi()"></select>
+                </p>
+                <p id="ciSubtitle"></p>
+                <canvas id="ciChart" width="600" height="300"></canvas>
+                <div id="ciMessage" class="message"></div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Group</th>
+                            <th id="ciMeanHeader">Mean</th>
+                            <th id="ciIntervalHeader">95% confidence interval</th>
+                            <th>Plants measured</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ciRows"></tbody>
+                </table>
+                <p id="ciResult"></p>  
+
+            </div>
+        </div>
+    </div>
+
+<!-- The scripts configure and run Google Translate -->
+<script type="text/javascript">
+  function googleTranslateElementInit() {
+    try {
+        if (typeof google !== 'undefined' && google.translate) {
+            new google.translate.TranslateElement({
+                pageLanguage: 'en',
+                includedLanguages: 'en,af,xh,zu,nso,ss,ve,ts'
+            }, 'google_translate_element');
+        }
+    } catch (e) {
+        console.log('Google Translate is unavailable,reason:offline');
+    }
+  }
+  // only attemp to load the translate script if online to prevent lag
+  if (navigator.onLine) {
+    var translateScript = document.createElement('script');
+    translateScript.type = 'text/javascript';
+    translateScript.async = true;
+    translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    document.head.appendChild(translateScript);
+  }
+</script>
+
+
+    <script>
+        // link to app.py
+        var API_URL = "http://localhost:5000/get_plant_data";
+
+        var Metrics = [
+            {column:"height",label:"Height (cm)"},
+            {column:"leaf_count",label:"Leaf count"},
+            {column:"fresh_weight",label:"Fresh weight (g)"},
+            {column:"dry_weight",label:"Dry weight(g)"},
+            {column:"root_length",label:"Root Length (cm)"},
+            {column:"yield_kg",label:"Yield (kg/plot)"},
+            {column:"disease_pct",label:"Disease (%)"}
+    ];
+    var COLORS = ["#9e9e9e", "#4f9d69", "#2e5e3a", "#d9a441", "#4a7fb5", "#a05a9e", "#c8553d", "#6b8e23"];
+    var T_TABLE = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+                   2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
+                   2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042];
+    var allRows = [], rows = [], entries = [];
+    var chartLeft = 60, chartRight = 570, chartTop = 75, chartBottom = 270;
+
+    var $ = function (id){return document.getElementById(id);};
+    var num = function(v){return (v==null || v===undefined || v==="" || !isFinite(Number(v))) ? null : Number(v);};
+    var isSample = function (r) {return Number(r.is_sample) === 1;};
+    var groupOf = function (r) {return r.treatment ||"No Group";};
+    var weekOf = function (r) {var w = num(r.week); return w === null ? "none" : w;};
+    var periodLabel = function (p) {return p === "none" ? "No week" : "Week " + p;};
+    var comparePeriods = function (a, b) {return a === "none" ? (b === "none" ? 0 : 1) : b === "none" ? -1 : a - b;};
+    var keyOf = function (r) {return r.site + "|" + r.crop;};
+    var unique = function (list, f) {return Array.from(new Set(list.map(f)));};
+    var mean = function (v) {return v.length ? v.reduce(function (a, b) {return a + b;}, 0) / v.length : null;};
+    var spread = function (v) {var m = mean(v); return Math.sqrt(v.reduce(function (a, b) {return a + (b - m) * (b - m);}, 0) / (v.length - 1));};
+    var tCritical = function (df) {return df < 1 ? null : df <= 30 ? T_TABLE[df - 1] : 1.96 + 2.4 / df;};
+    var fmt = function (v) {return String(parseFloat(Number(v).toPrecision(6)));};   // 0.30000000000000004 -> 0.3
+    
+ 
+    function nice(raw, mantissas) {
+        var base = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+        for (var m of mantissas) {
+            if (m * base >= raw * 0.999999) return m * base;
+        }
+      return raw;
+    }
+    var niceMax = function (max) { return max > 0 ? parseFloat((nice(max / 4, [1, 2, 2.5, 3, 4, 5, 6, 8, 10]) * 4).toPrecision(12)) : 4; };
+   
+    function fitText(ctx, text, maxWidth) {
+        if (ctx.measureText(text).width <= maxWidth) return text;
+        while (text.length > 1 && ctx.measureText(text + "...").width > maxWidth) text = text.slice(0, -1);
+        return text + "...";    
+    }
+   
+ 
+    function fillSelect (id, options, fallbackIndex) {
+      var select = $(id), wanted = select.value;
+      select.innerHTML = "";
+      options.forEach(function (o) { select.add(new Option(o[1], o[0])); });
+      if (options.some(function (o) { return o[0] === wanted; })) select.value = wanted;
+      else if (options.length) select.selectedIndex = Math.min(fallbackIndex || 0, options.length - 1);
+    }
+   
+    function addRow(body, cells) {
+      var tr = body.appendChild(document.createElement("tr"));
+      cells.forEach(function (text) { tr.appendChild(document.createElement("td")).textContent = text; });
+    }
+   
+    // ---------- Groups, weeks and averages ----------
+    var rowsOf = function (key) { return rows.filter(function (r) { return keyOf(r) === key; }); };
+    var metricOf = function (column) { return Metrics.find(function (m) { return m.column === column; }); };
+    var metricsIn = function (list) { return Metrics.filter(function (m) { return list.some(function (r) { return num(r[m.column]) !== null; }); }); };
+    var periodsIn = function (list) { return unique(list, weekOf).sort(comparePeriods); };
+    var metricOptions = function (list) { return metricsIn(list).map(function (m) { return [m.column, m.label]; }); };
+    
+    function groupsIn(list) {   // "Control" first, the rest alphabetical
+      return unique(list, groupOf).sort(function (a, b) {
+        var ac = a.toLowerCase() === "control", bc = b.toLowerCase() === "control";
+        return ac !== bc ? (ac ? -1 : 1) : a.localeCompare(b);
+      });
+    }
+    
+    function valuesAt(list, group, period, column) {
+      return list.filter(function (r) { return groupOf(r) === group && weekOf(r) === period; })
+                 .map(function (r) { return num(r[column]); })
+                 .filter(function (v) { return v !== null; });
+    }
+  
+ 
+    // ---------- Loading and refreshing ----------
+    function startPage() { loadData(); }
+    
+ 
+    // shows a message and hides the sections
+    function showProblem(text) {
+      $("problem").textContent = text;
+      document.querySelectorAll("#page > .section").forEach(function (s) { s.style.display = text ? "none" : ""; });
+    }
+   
+    async function loadData() {
+      $("dataStatus").textContent = "Loading data...";
+      try {
+        var response = await fetch(API_URL);
+        if (!response.ok) throw new Error("The server answered with status " + response.status);
+        allRows = (await response.json()).plant_data || [];
+      } catch (error) {
+        console.error("Could not load the plant data:", error);
+        allRows = [];
+        $("dataStatus").textContent = "";
+        showProblem("Could not load the data. Make sure the Flask server is running (python app.py), then press Refresh data.");
+        return;
+      }
+      refreshView();
+    }   
+   
+    function refreshView() {
+      var includeSample = $("includeSample").checked;
+      var sampleCount = allRows.filter(isSample).length;
+      rows = allRows.filter(function (r) { return includeSample || !isSample(r); });
+      $("dataStatus").textContent = "In the database: " + (allRows.length - sampleCount) + " real rows and " + sampleCount +
+        " sample rows. " + (includeSample ? "Showing both." : "Showing real data only.");
+ 
+      if (rows.length == 0) {
+        showProblem(allRows.length == 0 ? "The database has no data yet. Capture some on the Data Capture page."
+          : "No real data has been captured yet. Tick \"Include Sample data\" to see the sample numbers.");
+        return;
+      }
+      showProblem("");
+ 
+      entries = unique(rows, keyOf).map(function (key) {
+        var r = rows.find(function (x) { return keyOf(x) === key; });
+        return {key: key, site: r.site, crop: r.crop, label: r.site + ", " + r.crop};
+      }).sort(function (a, b) { return a.label.localeCompare(b.label); });
+ 
+      // section 1: overview table
+      $("overviewRows").innerHTML = "";
+      entries.forEach(function (e) {
+        var list = rowsOf(e.key);
+        var weeks = list.map(function (r) { return num(r.week); }).filter(function (w) { return w !== null; });
+        addRow($("overviewRows"), [e.site, e.crop, groupsIn(list).length, weeks.length ? "Week " + Math.max.apply(null, weeks) : "-", list.length]);
+      });
+ 
+      var options = entries.map(function (e) { return [e.key, e.label]; });
+      fillSelect("siteChoice", options);
+      fillSelect("ciSiteChoice", options);
+      onsiteChange();
+      onCiSiteChange();
+    }
+   
+ 
+ 
+    // ---------- Metrics chart ----------
+    function onsiteChange() {
+      fillSelect("metricChoice", metricOptions(rowsOf($("siteChoice").value)));
+      drawMainChart();
+    }
+
+    function showNotes(list) {
+      var box = $("farmerNote"), seen = new Set(), notes = [];
+      box.innerHTML = "";
+      list.forEach(function (r) {
+        var text = String(r.notes || "").trim(), id = weekOf(r) + "|" + text;
+        if (text && !seen.has(id)) { seen.add(id); notes.push({week: weekOf(r), text: text}); }
+      });
+      if (!notes.length) { box.textContent = "No farmer notes recorded for this site yet."; return; }
+      notes.sort(function (a, b) { return comparePeriods(a.week, b.week); });
+      notes.slice(-5).forEach(function (n) {
+        box.appendChild(document.createElement("p")).textContent = "Farmer note (" + periodLabel(n.week) + "): " + n.text;
+      });
+    }
+ 
+    function drawMainChart() {
+      var ctx = $("mainChart").getContext("2d"), message = $("chartMessage");
+      var list = rowsOf($("siteChoice").value), column = $("metricChoice").value, metric = metricOf(column);
+      ctx.clearRect(0, 0, 600, 320);
+      message.textContent = "";
+      showNotes(list);
+      if (!metric) { message.textContent = "No measurements have been recorded for this site yet."; return; }
+ 
+      var groups = groupsIn(list), periods = periodsIn(list);
+      var colors = groups.map(function (g, i) { return COLORS[i % COLORS.length]; });
+      var series = groups.map(function (g) { return periods.map(function (p) { return mean(valuesAt(list, g, p, column)); }); });
+      var last = periods.length - 1;                       // latest week with any value
+      while (last >= 0 && series.every(function (s) { return s[last] === null; })) last--;
+      if (last < 0) { message.textContent = "No " + metric.label + " values have been recorded for this site yet."; return; }
+ 
+      var type = $("chartChoice").value, lastLabel = periodLabel(periods[last]);
+      var atLast = series.map(function (s) { return s[last]; });
+      var max = niceMax(Math.max.apply(null, [0].concat(series.flat().filter(function (v) { return v !== null; }))));
+      if (type == "Bar") {
+        drawTitleAndLegend(ctx, metric.label + " at " + lastLabel, groups, colors);
+        drawBars(ctx, atLast, groups, colors, max);
+      } else if (type == "Line") {
+        drawTitleAndLegend(ctx, metric.label + " by trial week", groups, colors);
+        drawLines(ctx, series, periods, colors, max);
+      } else {
+        drawTitleAndLegend(ctx, "Share of total, " + metric.label + " at " + lastLabel, groups, colors);
+        drawPie(ctx, atLast, colors);
+      }
+    }
+ 
+    
+ 
+    // title and other stuff that makes room by moving chartTop down
+    function drawTitleAndLegend(ctx, title, names, colors) {
+      ctx.fillStyle = "#000000";
+      ctx.font = "16px serif";
+      ctx.textAlign = "center";
+      ctx.fillText(fitText(ctx, title, 580), 300, 22);
+      ctx.font = "13px serif";
+      ctx.textAlign = "left";
+      var widths = names.map(function (n) { return 18 + ctx.measureText(n).width; });
+      var lines = [[]], used = 0;
+      names.forEach(function (n, i) {
+        var line = lines[lines.length - 1], extra = line.length ? 30 : 0;
+        if (line.length && used + extra + widths[i] > 560) { lines.push([i]); used = widths[i]; }
+        else { line.push(i); used += extra + widths[i]; }
+      });
+      lines.forEach(function (line, row) {
+        var x = 300 - (line.reduce(function (s, i) { return s + widths[i]; }, 0) + 30 * (line.length - 1)) / 2, y = 38 + row * 16;
+        line.forEach(function (i) {
+          ctx.fillStyle = colors[i];
+          ctx.fillRect(x, y, 12, 12);
+          ctx.fillStyle = "#000000";
+          ctx.fillText(names[i], x + 18, y + 11);
+          x += widths[i] + 30;
+        });
+      });
+      chartTop = Math.max(75, 38 + lines.length * 16 + 21);
+    }
+    
+    var yOf = function (value, max) { return chartBottom - value / max * (chartBottom - chartTop); };
+    
+    function drawAxes(ctx, max) {
+      ctx.font = "12px serif";
+      ctx.textAlign = "right";
+      ctx.lineWidth = 1;
+      for (var i = 0; i <= 4; i++) {
+        var y = chartBottom - i * (chartBottom - chartTop) / 4;
+        ctx.strokeStyle = "#cccccc";
+        ctx.beginPath();
+        ctx.moveTo(chartLeft, y);
+        ctx.lineTo(chartRight, y);
+        ctx.stroke();
+        ctx.fillStyle = "#000000";
+        ctx.fillText(fmt(max * i / 4), chartLeft - 8, y + 4);
+      }
+    }
+
+    function drawBars(ctx, values, names, colors, max) {
+      drawAxes(ctx, max);
+      var slot = Math.min(170, (chartRight - chartLeft) / values.length), barWidth = Math.min(90, slot * 0.6);
+      var startX = chartLeft + ((chartRight - chartLeft) - slot * values.length) / 2;
+      ctx.font = "13px serif";
+      ctx.textAlign = "center";
+      values.forEach(function (v, i) {
+        var x = startX + slot * i + (slot - barWidth) / 2, mid = x + barWidth / 2;
+        ctx.fillStyle = "#000000";
+        if (v === null) {
+          ctx.fillText("no data", mid, chartBottom - 6);
+        } else {
+          ctx.fillStyle = colors[i];
+          ctx.fillRect(x, yOf(v, max), barWidth, chartBottom - yOf(v, max));
+          ctx.fillStyle = "#000000";
+          ctx.fillText(fmt(Math.round(v * 100) / 100), mid, yOf(v, max) - 6);
+        }
+        ctx.fillText(fitText(ctx, names[i], slot - 6), mid, chartBottom + 20);
+      });
+    }
+    
+    function drawLines(ctx, series, periods, colors, max) {
+      drawAxes(ctx, max);
+      var count = periods.length, gap = count > 1 ? (chartRight - chartLeft - 80) / (count - 1) : 0;
+      var xAt = function (k) { return count > 1 ? chartLeft + 40 + k * gap : (chartLeft + chartRight) / 2; };
+      ctx.font = "13px serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#000000";
+      periods.forEach(function (p, k) {
+        if (k % Math.ceil(count / 10) == 0) ctx.fillText(periodLabel(p), xAt(k), chartBottom + 20);
+      });
+      ctx.lineWidth = 3;
+      series.forEach(function (values, i) {
+        ctx.strokeStyle = ctx.fillStyle = colors[i];
+        ctx.beginPath();
+        var penDown = false;                               // a missing week leaves a gap in the line
+        values.forEach(function (v, k) {
+          if (v === null) { penDown = false; return; }
+          if (penDown) ctx.lineTo(xAt(k), yOf(v, max)); else ctx.moveTo(xAt(k), yOf(v, max));
+          penDown = true;
+        });
+        ctx.stroke();
+        values.forEach(function (v, k) { if (v !== null) ctx.fillRect(xAt(k) - 4, yOf(v, max) - 4, 8, 8); });
+      });
+    }
+    
+    function drawPie(ctx, values, colors) {
+      var total = values.reduce(function (s, v) { return v > 0 ? s + v : s; }, 0);
+      if (total <= 0) { $("chartMessage").textContent = "There are no positive values to share out in a pie chart."; return; }
+      var angle = -Math.PI / 2, centreY = 175, radius = 90;
+      if (chartTop > 75) {                                 // a tall legend pushes the pie down and shrinks it
+        var spaceTop = chartTop - 14;
+        centreY = (spaceTop + 312) / 2;
+        radius = Math.min(90, (312 - spaceTop) / 2 - 30);
+      }
+      ctx.font = "14px serif";
+      ctx.textAlign = "center";
+      values.forEach(function (v, i) {
+        if (!(v > 0)) return;
+        var slice = v / total * 2 * Math.PI, middle = angle + slice / 2;
+        ctx.fillStyle = colors[i];
+        ctx.beginPath();
+        ctx.moveTo(300, centreY);
+        ctx.arc(300, centreY, radius, angle, angle + slice);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#000000";
+        ctx.fillText(Math.round(v / total * 100) + "%", 300 + Math.cos(middle) * (radius + 28), centreY + Math.sin(middle) * (radius + 28) + 5);
+        angle += slice;
+      });
+    }
+    
+ 
+    // ---------- Confidence intervals ----------
+    // latest week where at least two groups each have 2 or more plants measured
+    function ciPeriodInfo(list, column) {
+      var groups = groupsIn(list), periods = periodsIn(list);
+      for (var p = periods.length - 1; p >= 0; p--) {
+        var usable = groups.filter(function (g) { return valuesAt(list, g, periods[p], column).length >= 2; });
+        if (usable.length >= 2) return {period: periods[p], groups: usable};
+      }
+      return null;
+    }
+    
+    function onCiSiteChange() {
+      fillSelect("ciMetricChoice", metricOptions(rowsOf($("ciSiteChoice").value)));
+      onCiMetricChange();
+    }
+    
+    function onCiMetricChange() {
+      var column = $("ciMetricChoice").value;
+      var info = column ? ciPeriodInfo(rowsOf($("ciSiteChoice").value), column) : null;
+      var options = info ? info.groups.map(function (g) { return [g, g]; }) : [];
+      fillSelect("ciGroupA", options, 0);
+      fillSelect("ciGroupB", options, 1);
+      if (options.length > 1 && $("ciGroupA").value === $("ciGroupB").value) {   // never the same group twice
+        $("ciGroupB").selectedIndex = options[0][0] === $("ciGroupA").value ? 1 : 0;
+      }
+      drawCi();
+    }
+    
+    function drawCi(){
+        var ctx = $("ciChart").getContext("2d"), message = $("ciMessage");
+        var key = $("ciSiteChoice").value, list = rowsOf(key), column = $("ciMetricChoice").value, metric = metricOf(column);
+        ctx.clearRect(0, 0, 600, 300);
+        message.textContent = $("ciSubtitle").textContent = $("ciResult").textContent = "";
+        $("ciRows").innerHTML = "";
+        if (!metric) { message.textContent = "No measurements have been recorded for this site yet."; return; }
+        var info = ciPeriodInfo(list, column);
+        if (!info) {
+            message.textContent = "An interval needs at least two groups with two or more plants measured in the same week. Capture more plots, or choose another metric.";
+            return;
+        }
+    
+      var names = [$("ciGroupA").value, $("ciGroupB").value];
+      if (!names[0] || !names[1] || names[0] === names[1]) { message.textContent = "Pick two different groups to compare."; return; }
+
+      var allGroups = groupsIn(list);
+      var items = names.map(function (name) {
+        var values = valuesAt(list, name, info.period, column), n = values.length, m = mean(values);
+        var se = spread(values) / Math.sqrt(n), margin = tCritical(n - 1) * se;
+        return {name: name, n: n, mean: m, se: se, low: m - margin, high: m + margin, color: COLORS[allGroups.indexOf(name) % COLORS.length]};
+      });
+      
+      var a = items[0], b = items[1];
+
+      var unit = metric.label.indexOf("(") > -1 ? " " + metric.label.substring(metric.label.indexOf("(")) : ""; 
+      $("ciMeanHeader").textContent = "Mean" + unit;
+      $("ciIntervalHeader").textContent = "95% confidence interval" + unit;
+      var entry = entries.find(function (e) { return e.key === key; });
+      $("ciSubtitle").textContent = entry.crop + " at " + entry.site + ", " + periodLabel(info.period) + ", " +
+        (a.n === b.n ? a.n + " plants per group" : a.name + " " + a.n + " plants, " + b.name + " " + b.n + " plants");
+      items.forEach(function (i) { addRow($("ciRows"), [i.name, i.mean.toFixed(1), i.low.toFixed(2) + " to " + i.high.toFixed(2), i.n]); });
+      if (!(a.se > 0) || !(b.se > 0)) {
+        message.textContent = "Every plant in one of these groups has the same value, so no interval can be drawn.";
+        return;
+      }
+      
+      // axis range and the bell curve shape
+      var low = Math.min(a.mean - 3.5 * a.se, b.mean - 3.5 * b.se), high = Math.max(a.mean + 3.5 * a.se, b.mean + 3.5 * b.se);
+      var step = nice((high - low) / 6, [1, 2, 5, 10]);
+      var axisMin = Math.floor(low / step) * step, axisMax = Math.ceil(high / step) * step;
+      var left = 40, right = 560, top = 80, bottom = 240;
+      var xAt = function (v) { return left + (v - axisMin) / (axisMax - axisMin) * (right - left); };
+      var bell = function (item, v) { var z = (v - item.mean) / item.se; return Math.exp(-z * z / 2) / (item.se * Math.sqrt(2 * Math.PI)); };
+      var scale = (bottom - top) / Math.max(bell(a, a.mean), bell(b, b.mean));
+      var trace = function (item, from, to) { for (var v = from; v <= to; v += item.se / 20) ctx.lineTo(xAt(v), bottom - bell(item, v) * scale); };
+      
+      drawTitleAndLegend(ctx, metric.label + " with 95% confidence intervals shaded", names, items.map(function (i) { return i.color; }));
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(left, bottom);
+      ctx.lineTo(right, bottom);
+      ctx.stroke();
+      ctx.fillStyle = "#000000";
+      ctx.font = "12px serif";
+      ctx.textAlign = "center";
+      for (var tick = axisMin; tick <= axisMax + step / 2; tick += step) ctx.fillText(fmt(tick), xAt(tick), bottom + 18);
+      ctx.fillText(metric.label, 300, 285);
+      
+      items.forEach(function (item) {
+        ctx.fillStyle = item.color;
+        ctx.globalAlpha = 0.3;
+        ctx.beginPath();
+        ctx.moveTo(xAt(item.low), bottom);
+        trace(item, item.low, item.high);
+        ctx.lineTo(xAt(item.high), bottom);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = item.color;//the actual bell curve
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(xAt(item.mean - 3.5 * item.se), bottom);
+        trace(item, item.mean - 3.5 * item.se, item.mean + 3.5 * item.se);
+        ctx.stroke();
+      });
+      $("ciResult").textContent = (a.high < b.low || b.high < a.low)
+        ? "The two intervals do not overlap, so " + b.name + " is likely different from " + a.name + "."
+        : "The two intervals overlap, so the difference between the groups is not clear yet.";
+    }
+    </script>
+</body>
+</html>
